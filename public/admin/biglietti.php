@@ -33,6 +33,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newPassword = $generated;
     }
 
+    if ($action === 'update') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $fullName = trim($_POST['full_name'] ?? '');
+
+        if ($fullName === '') {
+            $message = 'Il nome e cognome è obbligatorio.';
+            $messageType = 'error';
+        } else {
+            $stmt = $pdo->prepare(
+                'UPDATE staff_cards SET full_name = ?, role = ?, phone = ?, email = ?, linkedin_url = ?, website_url = ?, bio = ? WHERE id = ?'
+            );
+            $stmt->execute([
+                $fullName,
+                trim($_POST['role'] ?? '') ?: null,
+                trim($_POST['phone'] ?? '') ?: null,
+                trim($_POST['email'] ?? '') ?: null,
+                trim($_POST['linkedin_url'] ?? '') ?: null,
+                trim($_POST['website_url'] ?? '') ?: null,
+                trim($_POST['bio'] ?? '') ?: null,
+                $id,
+            ]);
+            header('Location: /admin/biglietti.php?updated=1');
+            exit;
+        }
+    }
+
     if ($action === 'create') {
         $fullName = trim($_POST['full_name'] ?? '');
         $username = trim($_POST['username'] ?? '');
@@ -63,6 +89,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (($_GET['deleted'] ?? '') === '1') {
     $message = 'Biglietto eliminato.';
 }
+if (($_GET['updated'] ?? '') === '1') {
+    $message = 'Biglietto aggiornato.';
+}
+
+$editCard = null;
+if (isset($_GET['edit'])) {
+    $stmt = $pdo->prepare('SELECT * FROM staff_cards WHERE id = ?');
+    $stmt->execute([(int) $_GET['edit']]);
+    $editCard = $stmt->fetch() ?: null;
+}
 
 $allCards = $pdo->query('SELECT * FROM staff_cards ORDER BY full_name')->fetchAll();
 
@@ -87,6 +123,52 @@ flashMessage($message, $messageType);
       interessata (es. via email o messaggio diretto). Potrà cambiarla da
       <code>enviriahub.it/biglietti/dashboard.php</code> dopo il primo accesso.
     </p>
+  </div>
+<?php endif; ?>
+
+<?php if ($editCard): ?>
+  <div class="admin-card" style="border: 2px solid var(--forest);">
+    <h2 style="margin-top:0;">Modifica biglietto — <?= htmlspecialchars($editCard['full_name']) ?></h2>
+    <form method="post" class="admin-form">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>" />
+      <input type="hidden" name="action" value="update" />
+      <input type="hidden" name="id" value="<?= (int) $editCard['id'] ?>" />
+      <div class="admin-form-row">
+        <label>Nome e cognome
+          <input type="text" name="full_name" required value="<?= htmlspecialchars($editCard['full_name']) ?>" />
+        </label>
+        <label>Ruolo / qualifica
+          <input type="text" name="role" value="<?= htmlspecialchars($editCard['role'] ?? '') ?>" placeholder="Es. Responsabile Scientifico" />
+        </label>
+      </div>
+      <div class="admin-form-row">
+        <label>Telefono
+          <input type="text" name="phone" value="<?= htmlspecialchars($editCard['phone'] ?? '') ?>" placeholder="+39 ..." />
+        </label>
+        <label>Email
+          <input type="email" name="email" value="<?= htmlspecialchars($editCard['email'] ?? '') ?>" />
+        </label>
+      </div>
+      <div class="admin-form-row">
+        <label>LinkedIn
+          <input type="text" name="linkedin_url" value="<?= htmlspecialchars($editCard['linkedin_url'] ?? '') ?>" placeholder="https://linkedin.com/in/..." />
+        </label>
+        <label>Sito web
+          <input type="text" name="website_url" value="<?= htmlspecialchars($editCard['website_url'] ?? '') ?>" placeholder="https://..." />
+        </label>
+      </div>
+      <label>Bio
+        <textarea name="bio" rows="3"><?= htmlspecialchars($editCard['bio'] ?? '') ?></textarea>
+      </label>
+      <p style="color:#4a5553; font-size:0.84rem;">
+        La foto del profilo si carica solo dalla dashboard della persona
+        (<code>enviriahub.it/biglietti/dashboard.php</code>), non da qui.
+      </p>
+      <div class="admin-actions">
+        <button type="submit" class="admin-btn">Salva modifiche</button>
+        <a href="/admin/biglietti.php" class="admin-btn admin-btn--outline">Annulla</a>
+      </div>
+    </form>
   </div>
 <?php endif; ?>
 
@@ -121,6 +203,7 @@ flashMessage($message, $messageType);
           <td><?= htmlspecialchars($c['role'] ?? '—') ?></td>
           <td><a href="/biglietti/c.php?slug=<?= urlencode($c['slug']) ?>" target="_blank">/biglietti/c.php?slug=<?= htmlspecialchars($c['slug']) ?></a></td>
           <td class="admin-actions">
+            <a href="/admin/biglietti.php?edit=<?= (int) $c['id'] ?>" class="admin-btn admin-btn--outline">Modifica</a>
             <form method="post" style="display:inline;" onsubmit="return confirm('Generare una nuova password temporanea per questa persona?');">
               <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>" />
               <input type="hidden" name="action" value="reset_password" />
