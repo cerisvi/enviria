@@ -8,6 +8,7 @@ function adminHeader(string $title, string $active = ''): void
         'news' => ['href' => '/admin/news.php', 'label' => 'News & Eventi'],
         'partners' => ['href' => '/admin/partners.php', 'label' => 'Partner'],
         'governance' => ['href' => '/admin/governance.php', 'label' => 'Governance'],
+        'biglietti' => ['href' => '/admin/biglietti.php', 'label' => 'Biglietti digitali'],
         'avvisi' => ['href' => '/admin/avvisi.php', 'label' => 'Avvisi per il personale'],
         'submissions' => ['href' => '/admin/submissions.php', 'label' => 'Richieste ricevute'],
     ];

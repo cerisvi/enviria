@@ -115,6 +115,27 @@ CREATE TABLE IF NOT EXISTS governance_members (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Biglietti da visita digitali del personale (public/biglietti/), strumento
+-- separato dal sito pubblico e dal pannello di gestione contenuti: ogni
+-- persona ha un proprio account per gestire il proprio biglietto (QR code
+-- + vCard); l'amministratore crea gli account iniziali e può vedere/
+-- eliminare tutti i biglietti da public/admin/biglietti.php.
+CREATE TABLE IF NOT EXISTS staff_cards (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  slug VARCHAR(100) NOT NULL UNIQUE,
+  username VARCHAR(100) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  full_name VARCHAR(255) NOT NULL,
+  role VARCHAR(255) NULL,
+  phone VARCHAR(50) NULL,
+  email VARCHAR(255) NULL,
+  photo_path VARCHAR(255) NULL,
+  linkedin_url VARCHAR(255) NULL,
+  website_url VARCHAR(255) NULL,
+  bio TEXT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ============================================================
 -- DATI INIZIALI (quelli già pubblicati sul sito oggi)
 -- ============================================================

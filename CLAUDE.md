@@ -156,6 +156,27 @@ PHP + MySQL, non più da file statici in `src/data/`.
   direzione@enviriahub.it e, se il DB è configurato, salvano **anche** la
   richiesta nel pannello (`tryInsertSubmission`, fallisce in silenzio se il
   DB non è pronto — non deve mai bloccare l'invio email).
+- **Invio email via SMTP autenticato, non `mail()`**: su Shellrent la
+  funzione PHP `mail()` restituiva "successo" anche quando il messaggio non
+  veniva mai consegnato (nessun errore, nessuna email nello spam — un
+  fallimento silenzioso non diagnosticabile). `mailer-helpers.php` usa
+  quindi `smtpSend()` (client SMTP scritto a mano con `stream_socket_client`,
+  porta 465 SSL/TLS, AUTH LOGIN), con le credenziali in
+  `public/admin/config.php` (`smtp_host`/`smtp_port`/`smtp_user`/
+  `smtp_pass` — host/porta/utente già compilati per questo dominio, va
+  inserita solo la password della casella). In caso di fallimento scrive il
+  motivo esatto in `public/admin/smtp-debug.log` (mai la password), utile
+  per diagnosticare senza accesso ai log del server di hosting.
+- **Campo anti-spam (honeypot) — usare sempre `type="hidden"`, mai testo
+  nascosto via CSS**: i moduli pubblici hanno un campo `hpcheck` che un
+  bot compila e un umano no. Un `<input type="text">` nascosto solo
+  visivamente (anche con `display:none` in CSS) può essere comunque
+  autocompilato dall'autocompilazione "indirizzi salvati" di Chrome
+  (verificato in produzione: un browser con account Google collegato lo
+  riempiva con un indirizzo salvato, bloccando per errore invii reali).
+  Un vero `<input type="hidden" name="hpcheck" value="" />` non viene
+  invece mai toccato da nessun motore di autocompilazione di nessun
+  browser: è l'unica tecnica robusta per questo scopo.
 - **Limite noto**: il pre-rendering (`npm run prerender`) gira in locale
   senza PHP, quindi le pagine News/Partner/Avvisi pre-renderizzate per i
   crawler mostrano il contenuto di fallback (statico), non quello live dal
@@ -163,3 +184,40 @@ PHP + MySQL, non più da file statici in `src/data/`.
 - Dopo l'import di `schema.sql`, l'utente deve creare il primo
   amministratore da `/admin/setup.php` (si disattiva da sola dopo il primo
   utente) e poi eliminare quel file dal server per sicurezza.
+
+## Biglietti da visita digitali — `public/biglietti/`
+
+Strumento **separato dal sito pubblico** (niente React/Vite, solo PHP +
+HTML + CSS auto-contenuti), pensato per il personale ENVIRIA: ogni persona
+ha un proprio biglietto da visita digitale condivisibile via QR code/NFC,
+con download vCard. Non collegato alla navigazione del sito né al
+pannello di gestione contenuti (`public/admin/*`), tranne che per la
+supervisione.
+
+- Tabella `staff_cards` (slug, username, password_hash, dati di contatto,
+  foto, bio) — stesso database del resto del sito, migrazione dedicata
+  `public/admin/migration-004-staff-cards.sql` per chi ha già importato
+  lo schema.
+- **Ogni persona si gestisce il proprio biglietto**: login personale su
+  `/biglietti/login.php` → `/biglietti/dashboard.php` (modifica dati,
+  foto, password; vede link pubblico, anteprima QR e link vCard). Sessione
+  PHP distinta da quella del pannello admin (`session_name('enviria_staff')`,
+  cookie `path=/biglietti/`), stessa tabella `login_attempts` per il
+  rate-limiting dei tentativi di accesso falliti.
+- **Pagina pubblica** `/biglietti/c.php?slug=...`: nessun login richiesto,
+  pensata per essere aperta da telefono dopo la scansione di un QR code o
+  tag NFC (su cui va scritto semplicemente lo stesso URL, con una comune
+  app di scrittura NFC — nessuno sviluppo aggiuntivo necessario). Pulsante
+  "Salva contatto" scarica un file `.vcf` generato al volo
+  (`/biglietti/vcard.php?slug=...`).
+- **QR code**: generato tramite il servizio pubblico gratuito
+  `api.qrserver.com` (semplice `<img>`, nessuna libreria/dipendenza da
+  installare) — l'URL incorporato nel QR non è mai sensibile, è lo stesso
+  link della pagina pubblica del biglietto.
+- **Supervisione amministratore**: `public/admin/biglietti.php` (voce
+  "Biglietti digitali" nel menu del pannello principale) crea i nuovi
+  account (nome utente + password temporanea generata, mostrata una sola
+  volta da comunicare alla persona) ed elenca/elimina/reimposta la
+  password di quelli esistenti.
+- `robots.txt` esclude `/biglietti/` (come `/admin/` e `/api/`): queste
+  pagine si raggiungono solo via QR/NFC/link diretto, non tramite ricerca.
