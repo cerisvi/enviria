@@ -32,10 +32,21 @@ function buildVCard(array $card): string
 {
     $escape = fn (string $v): string => str_replace(["\\", ",", ";", "\n"], ["\\\\", "\\,", "\\;", "\\n"], $v);
 
+    $fullName = trim($card['full_name']);
+    $nameParts = explode(' ', $fullName);
+    if (count($nameParts) > 1) {
+        $familyName = array_pop($nameParts);
+        $givenName = implode(' ', $nameParts);
+    } else {
+        $familyName = '';
+        $givenName = $fullName;
+    }
+
     $lines = [
         'BEGIN:VCARD',
         'VERSION:3.0',
-        'FN:' . $escape($card['full_name']),
+        'N:' . $escape($familyName) . ';' . $escape($givenName) . ';;;',
+        'FN:' . $escape($fullName),
         'ORG:ENVIRIA S.C.A.R.L.',
     ];
 
