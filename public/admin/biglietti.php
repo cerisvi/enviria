@@ -41,21 +41,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Il nome e cognome è obbligatorio.';
             $messageType = 'error';
         } else {
-            $stmt = $pdo->prepare(
-                'UPDATE staff_cards SET full_name = ?, role = ?, phone = ?, email = ?, linkedin_url = ?, website_url = ?, bio = ? WHERE id = ?'
-            );
-            $stmt->execute([
-                $fullName,
-                trim($_POST['role'] ?? '') ?: null,
-                trim($_POST['phone'] ?? '') ?: null,
-                trim($_POST['email'] ?? '') ?: null,
-                trim($_POST['linkedin_url'] ?? '') ?: null,
-                trim($_POST['website_url'] ?? '') ?: null,
-                trim($_POST['bio'] ?? '') ?: null,
-                $id,
-            ]);
-            header('Location: /admin/biglietti.php?updated=1');
-            exit;
+            $photoPath = $_POST['existing_photo'] ?? '';
+
+            if (!empty($_FILES['photo']['name'])) {
+                $allowedExt = ['jpg', 'jpeg', 'png', 'webp'];
+                $ext = strtolower(pathinfo($_FILES['photo']['name'], PATHINFO_EXTENSION));
+                if (!in_array($ext, $allowedExt, true)) {
+                    $message = 'Formato foto non supportato (usa JPG, PNG o WEBP).';
+                    $messageType = 'error';
+                } else {
+                    $uploadDir = __DIR__ . '/../biglietti/uploads';
+                    if (!is_dir($uploadDir)) {
+                        mkdir($uploadDir, 0755, true);
+                    }
+                    $filename = 'photo-' . time() . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+                    move_uploaded_file($_FILES['photo']['tmp_name'], $uploadDir . '/' . $filename);
+                    $photoPath = '/biglietti/uploads/' . $filename;
+                }
+            }
+
+            if ($message === '') {
+                $stmt = $pdo->prepare(
+                    'UPDATE staff_cards SET full_name = ?, role = ?, phone = ?, email = ?, photo_path = ?, linkedin_url = ?, website_url = ?, bio = ? WHERE id = ?'
+                );
+                $stmt->execute([
+                    $fullName,
+                    trim($_POST['role'] ?? '') ?: null,
+                    trim($_POST['phone'] ?? '') ?: null,
+                    trim($_POST['email'] ?? '') ?: null,
+                    $photoPath !== '' ? $photoPath : null,
+                    trim($_POST['linkedin_url'] ?? '') ?: null,
+                    trim($_POST['website_url'] ?? '') ?: null,
+                    trim($_POST['bio'] ?? '') ?: null,
+                    $id,
+                ]);
+                header('Location: /admin/biglietti.php?updated=1');
+                exit;
+            }
         }
     }
 
@@ -129,10 +151,15 @@ flashMessage($message, $messageType);
 <?php if ($editCard): ?>
   <div class="admin-card" style="border: 2px solid var(--forest);">
     <h2 style="margin-top:0;">Modifica biglietto — <?= htmlspecialchars($editCard['full_name']) ?></h2>
-    <form method="post" class="admin-form">
+    <form method="post" enctype="multipart/form-data" class="admin-form">
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrfToken()) ?>" />
       <input type="hidden" name="action" value="update" />
       <input type="hidden" name="id" value="<?= (int) $editCard['id'] ?>" />
+      <input type="hidden" name="existing_photo" value="<?= htmlspecialchars($editCard['photo_path'] ?? '') ?>" />
+
+      <?php if (!empty($editCard['photo_path'])): ?>
+        <img src="<?= htmlspecialchars($editCard['photo_path']) ?>" alt="" style="width:72px; height:72px; border-radius:50%; object-fit:cover; display:block; margin-bottom:10px;" />
+      <?php endif; ?>
       <div class="admin-form-row">
         <label>Nome e cognome
           <input type="text" name="full_name" required value="<?= htmlspecialchars($editCard['full_name']) ?>" />
@@ -160,10 +187,9 @@ flashMessage($message, $messageType);
       <label>Bio
         <textarea name="bio" rows="3"><?= htmlspecialchars($editCard['bio'] ?? '') ?></textarea>
       </label>
-      <p style="color:#4a5553; font-size:0.84rem;">
-        La foto del profilo si carica solo dalla dashboard della persona
-        (<code>enviriahub.it/biglietti/dashboard.php</code>), non da qui.
-      </p>
+      <label>Foto <small>(JPG/PNG/WEBP — lascia vuoto per mantenere quella attuale)</small>
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
+      </label>
       <div class="admin-actions">
         <button type="submit" class="admin-btn">Salva modifiche</button>
         <a href="/admin/biglietti.php" class="admin-btn admin-btn--outline">Annulla</a>
